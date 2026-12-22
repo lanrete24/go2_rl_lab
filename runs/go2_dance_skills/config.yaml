@@ -1,0 +1,114 @@
+env:
+  task: skills
+  urdf_path: urdf/go2/urdf/go2.urdf
+  skill_motion_dir: assets/motions/skills_go2
+  dt: 0.02
+  substeps: 2
+  episode_length_s: 8.0
+  obs_history_len: 3
+  rsi_prob: 0.5
+  base_init_pos:
+  - 0.0
+  - 0.0
+  - 0.35
+  base_init_quat:
+  - 1.0
+  - 0.0
+  - 0.0
+  - 0.0
+  joint_names:
+  - FR_hip_joint
+  - FR_thigh_joint
+  - FR_calf_joint
+  - FL_hip_joint
+  - FL_thigh_joint
+  - FL_calf_joint
+  - RR_hip_joint
+  - RR_thigh_joint
+  - RR_calf_joint
+  - RL_hip_joint
+  - RL_thigh_joint
+  - RL_calf_joint
+  default_joint_angles:
+    FR_hip_joint: 0.0
+    FR_thigh_joint: 0.8
+    FR_calf_joint: -1.5
+    FL_hip_joint: 0.0
+    FL_thigh_joint: 0.8
+    FL_calf_joint: -1.5
+    RR_hip_joint: 0.0
+    RR_thigh_joint: 1.0
+    RR_calf_joint: -1.5
+    RL_hip_joint: 0.0
+    RL_thigh_joint: 1.0
+    RL_calf_joint: -1.5
+  kp: 28.0
+  kd: 0.6
+  action_scale: 0.35
+  clip_actions: 100.0
+  simulate_action_latency: true
+  termination_if_roll_greater_than: 55.0
+  termination_if_pitch_greater_than: 65.0
+  obs_scales:
+    lin_vel: 2.0
+    ang_vel: 0.25
+    dof_pos: 1.0
+    dof_vel: 0.05
+  rewards:
+    only_positive_rewards: true
+    scales:
+      imitation_dof_pos: 4.5
+      imitation_dof_vel: 0.8
+      imitation_feet_pos: 2.5
+      imitation_root_z: 1.2
+      imitation_orientation: 1.8
+      alive: 1.0
+      action_rate: -0.01
+      dof_acc: -1.5e-07
+      torques: -5.0e-05
+train:
+  seed: 42
+  num_steps_per_env: 24
+  save_interval: 250
+  max_iterations: 1000
+  logger: tensorboard
+  obs_groups:
+    actor:
+    - policy
+    critic:
+    - policy
+    - privileged
+  algorithm:
+    class_name: rsl_rl.algorithms:PPO
+    num_learning_epochs: 5
+    num_mini_batches: 4
+    clip_param: 0.2
+    gamma: 0.99
+    lam: 0.95
+    value_loss_coef: 1.0
+    entropy_coef: 0.002
+    learning_rate: 0.0004
+    max_grad_norm: 1.0
+    use_clipped_value_loss: true
+    schedule: fixed
+    desired_kl: 0.02
+  actor:
+    class_name: rsl_rl.models:MLPModel
+    hidden_dims:
+    - 512
+    - 256
+    - 128
+    activation: elu
+    obs_normalization: true
+    distribution_cfg:
+      class_name: rsl_rl.modules:GaussianDistribution
+      init_std: 0.8
+      std_type: scalar
+  critic:
+    class_name: rsl_rl.models:MLPModel
+    hidden_dims:
+    - 512
+    - 256
+    - 128
+    activation: elu
+    obs_normalization: true

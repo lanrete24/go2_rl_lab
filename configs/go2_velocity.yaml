@@ -1,0 +1,117 @@
+env:
+  urdf_path: "urdf/go2/urdf/go2.urdf"
+  dt: 0.02                  # Control step (50 Hz)
+  substeps: 2               # Physics substeps per control step
+  episode_length_s: 20.0
+  resampling_time_s: 4.0
+
+  # Initial pose (close to standing height ~0.30-0.32m to avoid drop bounce)
+  base_init_pos: [0.0, 0.0, 0.35]
+  base_init_quat: [1.0, 0.0, 0.0, 0.0]  # w, x, y, z
+
+  # Joint order and nominal standing angles (rad)
+  joint_names:
+    - FR_hip_joint
+    - FR_thigh_joint
+    - FR_calf_joint
+    - FL_hip_joint
+    - FL_thigh_joint
+    - FL_calf_joint
+    - RR_hip_joint
+    - RR_thigh_joint
+    - RR_calf_joint
+    - RL_hip_joint
+    - RL_thigh_joint
+    - RL_calf_joint
+
+  default_joint_angles:
+    FR_hip_joint: 0.0
+    FR_thigh_joint: 0.8
+    FR_calf_joint: -1.5
+    FL_hip_joint: 0.0
+    FL_thigh_joint: 0.8
+    FL_calf_joint: -1.5
+    RR_hip_joint: 0.0
+    RR_thigh_joint: 1.0
+    RR_calf_joint: -1.5
+    RL_hip_joint: 0.0
+    RL_thigh_joint: 1.0
+    RL_calf_joint: -1.5
+
+  # PD controller & action scaling
+  kp: 20.0
+  kd: 0.5
+  action_scale: 0.25
+  clip_actions: 100.0
+  simulate_action_latency: true
+
+  # Termination thresholds
+  termination_if_roll_greater_than: 30.0   # deg
+  termination_if_pitch_greater_than: 30.0  # deg
+
+  # Velocity command ranges [min, max]
+  # Keep forward velocity strictly positive initially so standing still cannot harvest high reward.
+  # Once trotting works, expand lin_vel_x to [-1.0, 1.5] on remote 3080.
+  commands:
+    lin_vel_x: [0.4, 1.2]
+    lin_vel_y: [-0.3, 0.3]
+    ang_vel_z: [-0.5, 0.5]
+
+  # Observation scales
+  obs_scales:
+    lin_vel: 2.0
+    ang_vel: 0.25
+    dof_pos: 1.0
+    dof_vel: 0.05
+
+  # Reward weights (scaled by dt inside env)
+  rewards:
+    tracking_sigma: 0.25
+    base_height_target: 0.30
+    only_positive_rewards: true
+    scales:
+      tracking_lin_vel: 2.0
+      tracking_ang_vel: 0.2
+      lin_vel_z: -1.0
+      ang_vel_xy: -0.05
+      base_height: -20.0
+      action_rate: -0.005
+      similar_to_default: -0.05
+
+train:
+  seed: 42
+  num_steps_per_env: 24
+  save_interval: 50
+  max_iterations: 300
+  logger: tensorboard
+  obs_groups:
+    actor: ["policy"]
+    critic: ["policy", "privileged"]
+  algorithm:
+    class_name: rsl_rl.algorithms:PPO
+    num_learning_epochs: 5
+    num_mini_batches: 4
+    clip_param: 0.2
+    gamma: 0.99
+    lam: 0.95
+    value_loss_coef: 1.0
+    entropy_coef: 0.005
+    learning_rate: 0.0008
+    max_grad_norm: 1.0
+    use_clipped_value_loss: true
+    schedule: fixed
+    desired_kl: 0.02
+  actor:
+    class_name: rsl_rl.models:MLPModel
+    hidden_dims: [512, 256, 128]
+    activation: elu
+    obs_normalization: true
+    distribution_cfg:
+      class_name: rsl_rl.modules:GaussianDistribution
+      init_std: 1.0
+      std_type: scalar
+  critic:
+    class_name: rsl_rl.models:MLPModel
+    hidden_dims: [512, 256, 128]
+    activation: elu
+    obs_normalization: true

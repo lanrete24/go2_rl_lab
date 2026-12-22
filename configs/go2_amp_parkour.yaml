@@ -1,0 +1,188 @@
+# Method 3: Adversarial Motion Priors (AMP) on Mixed Parkour Terrain + On-Demand Jump
+# Pure adversarial imitation of real dog mocap (escontra/AMP_for_hardware retargeted to exact Go2 FK):
+# - NO handcrafted gait clock (gait.enabled: false -> 240-dim proprioceptive Actor, identical to baseline)
+# - NO trot_gait_phase / no_all_feet_air_walk / feet_air_time rewards
+# - Realistic dog-like locomotion emerges purely from the LSGAN+R1 AMP discriminator!
+
+amp:
+  enabled: true
+  motion_dir: "assets/motions/amp_dog"
+  rsi_prob: 0.50               # Textbook AMP RSI: 50% of forward resets start mid-stride in real-dog trot
+  style_reward_scale: 3.5      # Velocity-gated AMP style reward (0 if standing still, 3.5 max while trotting)
+  disc_hidden_dims: [256, 128] # Proven non-saturating compact discriminator on 24-dim limb transitions
+  disc_lr: 5.0e-5
+  trunk_weight_decay: 1.0e-3
+  head_weight_decay: 5.0e-2
+  grad_pen_coef: 10.0          # Strong R1 gradient penalty keeps D in healthy +/-0.55 equilibrium
+  disc_input_noise: 0.05
+  disc_batch_size: 1024
+  disc_updates_per_iter: 2
+  disc_max_grad_norm: 1.0
+  replay_buffer_size: 200000
+
+env:
+  task: "parkour"
+  urdf_path: "urdf/go2/urdf/go2.urdf"
+  dt: 0.02                     # Control step (50 Hz)
+  substeps: 2                  # Physics substeps per control step
+  episode_length_s: 20.0
+  resampling_time_s: 4.0
+  obs_history_len: 5           # 5-frame history -> 48 * 5 = 240-dim Actor (NO gait clock!)
+
+  base_init_pos: [0.0, 0.0, 0.36]
+  base_init_quat: [1.0, 0.0, 0.0, 0.0]
+
+  # Method 3 deliberately disables the handcrafted gait clock
+  gait:
+    enabled: false
+    contact_thresh: 0.025
+
+  # On-demand jump pulse (spaced at 5.0-8.0s so locomotion dominates early learning before jump refinement)
+  jump:
+    duration_s: 1.0
+    cooldown_s: 0.35
+    random_interval_s: [5.0, 8.0]
+    target_rel_apex_z: 0.62
+
+  # Identical mixed challenge terrain as go2_parkour_v4 and go2_trot_parkour_v2 for fair 3-way A/B/C comparison
+  terrain:
+    enabled: true
+    mode: "mixed"
+    seed: 42
+    size_x: 36.0
+    size_y: 36.0
+    horizontal_scale: 0.20
+    stair_height: 0.085
+    stair_width: 0.40
+    block_max_height: 0.075
+    blocks_per_tile: 36
+    wave_amplitude: 0.16
+    spawn_margin: 4.0
+    height_scan_x: [-0.6, -0.4, -0.2, 0.0, 0.25, 0.5, 0.75]
+    height_scan_y: [-0.4, -0.2, 0.0, 0.2, 0.4]
+
+  push_robots:
+    enabled: true
+    interval_s: 8.0
+    max_vel_xy: 0.35
+
+  joint_names:
+    - FR_hip_joint
+    - FR_thigh_joint
+    - FR_calf_joint
+    - FL_hip_joint
+    - FL_thigh_joint
+    - FL_calf_joint
+    - RR_hip_joint
+    - RR_thigh_joint
+    - RR_calf_joint
+    - RL_hip_joint
+    - RL_thigh_joint
+    - RL_calf_joint
+
+  default_joint_angles:
+    FR_hip_joint: 0.0
+    FR_thigh_joint: 0.8
+    FR_calf_joint: -1.5
+    FL_hip_joint: 0.0
+    FL_thigh_joint: 0.8
+    FL_calf_joint: -1.5
+    RR_hip_joint: 0.0
+    RR_thigh_joint: 1.0
+    RR_calf_joint: -1.5
+    RL_hip_joint: 0.0
+    RL_thigh_joint: 1.0
+    RL_calf_joint: -1.5
+
+  kp: 28.0
+  kd: 0.6
+  action_scale: 0.35
+  clip_actions: 100.0
+  simulate_action_latency: true
+
+  termination_if_roll_greater_than: 55.0
+  termination_if_pitch_greater_than: 55.0
+
+  commands:
+    lin_vel_x: [-0.8, 2.0]
+    lin_vel_y: [-0.5, 0.5]
+    ang_vel_z: [-1.2, 1.2]
+    straight_line_prob: 0.35
+    standing_prob: 0.15
+    min_lin_vel_norm: 0.30
+
+  obs_scales:
+    lin_vel: 2.0
+    ang_vel: 0.25
+    dof_pos: 1.0
+    dof_vel: 0.05
+
+  rewards:
+    tracking_sigma: 0.35       # Wider sigma (matching go2_parkour_v4) so 0->2.0 m/s has strong gradient
+    ang_vel_sigma: 0.08
+    base_height_target: 0.335
+    only_positive_rewards: true
+    scales:
+      # Dominant velocity tracking & anti-drift (NO handcrafted gait clock or trot phase reward!)
+      tracking_lin_vel: 4.0
+      tracking_ang_vel: 0.7
+      straight_line_drift: -0.45
+      hip_pos: -0.35
+      # Gentle stability penalties (avoid clamping early stepping rewards to 0)
+      lin_vel_z: -0.25
+      ang_vel_xy: -0.05
+      orientation: -0.5
+      base_height: -10.0
+      feet_slip: -0.05
+      dof_power: -0.0003
+      # Upright motionless idle standing
+      stand_pose: 3.5
+      stand_still: -0.15
+      # Smoothness
+      action_rate: -0.008
+      dof_acc: -1.5e-7
+      dof_vel: -0.0002
+      # Proven from-scratch Spacebar jump scales (won't overshadow early running)
+      jump_crouch: 1.5
+      jump_takeoff_vel: 2.8
+      jump_airborne: 4.8
+      jump_apex: 2.8
+      jump_landing: 1.5
+
+train:
+  seed: 42
+  num_steps_per_env: 24
+  save_interval: 200
+  max_iterations: 1600
+  logger: tensorboard
+  obs_groups:
+    actor: ["policy"]
+    critic: ["policy", "privileged"]
+  algorithm:
+    class_name: rsl_rl.algorithms:PPO
+    num_learning_epochs: 5
+    num_mini_batches: 4
+    clip_param: 0.2
+    gamma: 0.99
+    lam: 0.95
+    value_loss_coef: 1.0
+    entropy_coef: 0.002
+    learning_rate: 0.00035
+    max_grad_norm: 1.0
+    use_clipped_value_loss: true
+    schedule: fixed
+    desired_kl: 0.02
+  actor:
+    class_name: rsl_rl.models:MLPModel
+    hidden_dims: [512, 256, 128]
+    activation: elu
+    obs_normalization: true
+    distribution_cfg:
+      class_name: rsl_rl.modules:GaussianDistribution
+      init_std: 0.85
+      std_type: scalar
+  critic:
+    class_name: rsl_rl.models:MLPModel
+    hidden_dims: [512, 256, 128]
+    activation: elu
+    obs_normalization: true

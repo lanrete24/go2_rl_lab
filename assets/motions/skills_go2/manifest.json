@@ -1,0 +1,53 @@
+{
+  "dt": 0.02,
+  "skills": [
+    {
+      "id": 0,
+      "name": "hopturn",
+      "source": "AMP_for_hardware/hopturn.txt",
+      "file": "hopturn.npz",
+      "num_frames": 186,
+      "duration_s": 3.7
+    },
+    {
+      "id": 1,
+      "name": "runningman",
+      "source": "motion_imitation/runningman.txt",
+      "file": "runningman.npz",
+      "num_frames": 201,
+      "duration_s": 4.0
+    },
+    {
+      "id": 2,
+      "name": "sidestep_dance",
+      "source": "motion_imitation/sidesteps.txt",
+      "file": "sidestep_dance.npz",
+      "num_frames": 201,
+      "duration_s": 4.0
+    },
+    {
+      "id": 3,
+      "name": "wave",
+      "source": "procedural/tripod_wave",
+      "file": "wave.npz",
+      "num_frames": 181,
+      "duration_s": 3.6
+    },
+    {
+      "id": 4,
+      "name": "bow",
+      "source": "procedural/play_bow",
+      "file": "bow.npz",
+      "num_frames": 171,
+      "duration_s": 3.4
+    },
+    {
+      "id": 5,
+      "name": "sit",
+      "source": "procedural/dog_sit",
+      "file": "sit.npz",
+      "num_frames": 171,
+      "duration_s": 3.4
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "go2-rl-lab"
+version = "0.1.0"
+description = "Unitree Go2 velocity tracking and motion imitation RL lab (Genesis + RSL-RL + MuJoCo Sim2Sim)"
+requires-python = ">=3.10,<3.13"
+dependencies = [
+    "torch",
+    "genesis-world",
+    "rsl-rl-lib>=6.0.0",
+    "tensorboard",
+    "pyyaml",
+    "mujoco",
+    "onnx",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]

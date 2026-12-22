@@ -1,0 +1,192 @@
+# Method 3 Stage-2 Polish (go2_amp_parkour_v2):
+# Resumes from go2_amp_parkour/model_1599.pt + amp_disc.pt to refine:
+#   1. Razor-sharp straight-line tracking (stronger tracking_ang_vel + straight_line_drift + tighter policy std)
+#   2. Crisp return-to-default 4-leg upright standing after walk->stop (dual-funnel stand_pose + stand_still)
+#   3. Clean, level, symmetric Q/E lateral strafing (14% explicit pure-strafe commands + strafe_posture + forward-only AMP gate)
+#   4. Smooth pure in-place spin (6% explicit pure-spin commands)
+# Preserves 100% pure Method 3 AMP real-dog trotting (NO handcrafted gait clock, 240-dim Actor).
+
+amp:
+  enabled: true
+  motion_dir: "assets/motions/amp_dog"
+  rsi_prob: 0.30
+  style_reward_scale: 3.5
+  disc_hidden_dims: [256, 128]
+  disc_lr: 4.0e-5
+  trunk_weight_decay: 1.0e-3
+  head_weight_decay: 5.0e-2
+  grad_pen_coef: 10.0
+  disc_input_noise: 0.05
+  disc_batch_size: 1024
+  disc_updates_per_iter: 2
+  disc_max_grad_norm: 1.0
+  replay_buffer_size: 200000
+
+env:
+  task: "parkour"
+  urdf_path: "urdf/go2/urdf/go2.urdf"
+  dt: 0.02
+  substeps: 2
+  episode_length_s: 20.0
+  resampling_time_s: 3.5       # Slightly faster resampling -> more walk->stop & strafe transitions per episode
+  obs_history_len: 5
+
+  base_init_pos: [0.0, 0.0, 0.36]
+  base_init_quat: [1.0, 0.0, 0.0, 0.0]
+
+  gait:
+    enabled: false
+    contact_thresh: 0.025
+
+  jump:
+    duration_s: 1.0
+    cooldown_s: 0.35
+    random_interval_s: [5.0, 8.0]
+    target_rel_apex_z: 0.62
+
+  terrain:
+    enabled: true
+    mode: "mixed"
+    seed: 42
+    size_x: 36.0
+    size_y: 36.0
+    horizontal_scale: 0.20
+    stair_height: 0.085
+    stair_width: 0.40
+    block_max_height: 0.075
+    blocks_per_tile: 36
+    wave_amplitude: 0.16
+    spawn_margin: 4.0
+    height_scan_x: [-0.6, -0.4, -0.2, 0.0, 0.25, 0.5, 0.75]
+    height_scan_y: [-0.4, -0.2, 0.0, 0.2, 0.4]
+
+  push_robots:
+    enabled: true
+    interval_s: 8.0
+    max_vel_xy: 0.35
+
+  joint_names:
+    - FR_hip_joint
+    - FR_thigh_joint
+    - FR_calf_joint
+    - FL_hip_joint
+    - FL_thigh_joint
+    - FL_calf_joint
+    - RR_hip_joint
+    - RR_thigh_joint
+    - RR_calf_joint
+    - RL_hip_joint
+    - RL_thigh_joint
+    - RL_calf_joint
+
+  default_joint_angles:
+    FR_hip_joint: 0.0
+    FR_thigh_joint: 0.8
+    FR_calf_joint: -1.5
+    FL_hip_joint: 0.0
+    FL_thigh_joint: 0.8
+    FL_calf_joint: -1.5
+    RR_hip_joint: 0.0
+    RR_thigh_joint: 1.0
+    RR_calf_joint: -1.5
+    RL_hip_joint: 0.0
+    RL_thigh_joint: 1.0
+    RL_calf_joint: -1.5
+
+  kp: 28.0
+  kd: 0.6
+  action_scale: 0.35
+  clip_actions: 100.0
+  simulate_action_latency: true
+
+  termination_if_roll_greater_than: 55.0
+  termination_if_pitch_greater_than: 55.0
+
+  commands:
+    lin_vel_x: [-0.8, 2.0]
+    lin_vel_y: [-0.5, 0.5]
+    ang_vel_z: [-1.2, 1.2]
+    straight_line_prob: 0.35
+    standing_prob: 0.20
+    strafe_prob: 0.14
+    spin_prob: 0.06
+    min_lin_vel_norm: 0.30
+
+  obs_scales:
+    lin_vel: 2.0
+    ang_vel: 0.25
+    dof_pos: 1.0
+    dof_vel: 0.05
+
+  rewards:
+    tracking_sigma: 0.30
+    ang_vel_sigma: 0.06        # Tight yaw tracking kills open-loop drift
+    base_height_target: 0.322  # Matches natural default_dof_pos standing height
+    only_positive_rewards: true
+    scales:
+      # Core velocity tracking & strong straight-line anti-drift
+      tracking_lin_vel: 4.0
+      tracking_ang_vel: 1.3
+      straight_line_drift: -1.3
+      hip_pos: -0.9
+      # Clean, level, symmetrical lateral strafing (Q/E)
+      strafe_posture: -1.2
+      # Stability & terrain-safe smoothness (forward trot style driven by AMP)
+      lin_vel_z: -0.35
+      ang_vel_xy: -0.07
+      orientation: -0.9
+      base_height: -12.0
+      feet_slip: -0.08
+      dof_power: -0.0004
+      similar_to_default: -0.04
+      # Strong upright motionless idle stand returning all 4 legs to default_dof_pos
+      stand_pose: 5.5
+      stand_still: -0.30
+      # Smoothness
+      action_rate: -0.01
+      dof_acc: -1.5e-7
+      dof_vel: -0.0002
+      # Preserve crisp Spacebar high jump
+      jump_crouch: 1.8
+      jump_takeoff_vel: 3.2
+      jump_airborne: 5.5
+      jump_apex: 3.2
+      jump_landing: 1.8
+
+train:
+  seed: 42
+  num_steps_per_env: 24
+  save_interval: 300
+  max_iterations: 900
+  logger: tensorboard
+  obs_groups:
+    actor: ["policy"]
+    critic: ["policy", "privileged"]
+  algorithm:
+    class_name: rsl_rl.algorithms:PPO
+    num_learning_epochs: 5
+    num_mini_batches: 4
+    clip_param: 0.2
+    gamma: 0.99
+    lam: 0.95
+    value_loss_coef: 1.0
+    entropy_coef: 0.0008       # Tightens policy std (~0.60 -> ~0.22) for crisp straight-line & stand precision
+    learning_rate: 0.0002
+    max_grad_norm: 1.0
+    use_clipped_value_loss: true
+    schedule: fixed
+    desired_kl: 0.02
+  actor:
+    class_name: rsl_rl.models:MLPModel
+    hidden_dims: [512, 256, 128]
+    activation: elu
+    obs_normalization: true
+    distribution_cfg:
+      class_name: rsl_rl.modules:GaussianDistribution
+      init_std: 0.85
+      std_type: scalar
+  critic:
+    class_name: rsl_rl.models:MLPModel
+    hidden_dims: [512, 256, 128]
+    activation: elu
+    obs_normalization: true

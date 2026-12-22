@@ -1,0 +1,116 @@
+env:
+  task: "jump"
+  urdf_path: "urdf/go2/urdf/go2.urdf"
+  dt: 0.02                  # Control step (50 Hz)
+  substeps: 2               # Physics substeps per control step
+  episode_length_s: 14.0    # 10 consecutive jumps per episode
+  jump_period_s: 1.4        # 1.4s per crouch -> takeoff -> flight -> landing cycle
+  resampling_time_s: 4.2    # Change jump command every 3 jumps
+  obs_history_len: 3
+
+  base_init_pos: [0.0, 0.0, 0.34]
+  base_init_quat: [1.0, 0.0, 0.0, 0.0]
+
+  joint_names:
+    - FR_hip_joint
+    - FR_thigh_joint
+    - FR_calf_joint
+    - FL_hip_joint
+    - FL_thigh_joint
+    - FL_calf_joint
+    - RR_hip_joint
+    - RR_thigh_joint
+    - RR_calf_joint
+    - RL_hip_joint
+    - RL_thigh_joint
+    - RL_calf_joint
+
+  default_joint_angles:
+    FR_hip_joint: 0.0
+    FR_thigh_joint: 0.8
+    FR_calf_joint: -1.5
+    FL_hip_joint: 0.0
+    FL_thigh_joint: 0.8
+    FL_calf_joint: -1.5
+    RR_hip_joint: 0.0
+    RR_thigh_joint: 1.0
+    RR_calf_joint: -1.5
+    RL_hip_joint: 0.0
+    RL_thigh_joint: 1.0
+    RL_calf_joint: -1.5
+
+  # Stiffer PD and wider action range for explosive leg extension
+  kp: 32.0
+  kd: 0.7
+  action_scale: 0.50
+  clip_actions: 100.0
+  simulate_action_latency: true
+
+  termination_if_roll_greater_than: 55.0   # deg
+  termination_if_pitch_greater_than: 55.0  # deg
+
+  commands:
+    lin_vel_x: [0.0, 0.6]          # 0.0 = vertical jump in place, >0 = forward leap
+    target_apex_z: [0.55, 0.70]    # target base apex height (standing is ~0.32m)
+
+  obs_scales:
+    lin_vel: 2.0
+    ang_vel: 0.25
+    dof_pos: 1.0
+    dof_vel: 0.05
+
+  rewards:
+    crouch_height_target: 0.21
+    stand_height_target: 0.32
+    only_positive_rewards: true
+    scales:
+      crouch_height: 1.8
+      takeoff_vel_z: 2.5
+      airborne_all_feet: 4.5
+      apex_height: 3.0
+      landing_stand: 2.0
+      tracking_vx: 1.0
+      lateral_yaw_stability: -0.5
+      orientation: -2.0
+      ang_vel_xy: -0.15
+      action_rate: -0.008
+      dof_acc: -1.5e-7
+      symmetry_legs: -0.35
+
+train:
+  seed: 42
+  num_steps_per_env: 24
+  save_interval: 100
+  max_iterations: 800
+  logger: tensorboard
+  obs_groups:
+    actor: ["policy"]
+    critic: ["policy", "privileged"]
+  algorithm:
+    class_name: rsl_rl.algorithms:PPO
+    num_learning_epochs: 5
+    num_mini_batches: 4
+    clip_param: 0.2
+    gamma: 0.99
+    lam: 0.95
+    value_loss_coef: 1.0
+    entropy_coef: 0.005
+    learning_rate: 0.0006
+    max_grad_norm: 1.0
+    use_clipped_value_loss: true
+    schedule: fixed
+    desired_kl: 0.02
+  actor:
+    class_name: rsl_rl.models:MLPModel
+    hidden_dims: [512, 256, 128]
+    activation: elu
+    obs_normalization: true
+    distribution_cfg:
+      class_name: rsl_rl.modules:GaussianDistribution
+      init_std: 0.9
+      std_type: scalar
+  critic:
+    class_name: rsl_rl.models:MLPModel
+    hidden_dims: [512, 256, 128]
+    activation: elu
+    obs_normalization: true

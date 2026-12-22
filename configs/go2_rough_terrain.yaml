@@ -1,0 +1,141 @@
+env:
+  urdf_path: "urdf/go2/urdf/go2.urdf"
+  dt: 0.02                  # Control step (50 Hz)
+  substeps: 2               # Physics substeps per control step
+  episode_length_s: 20.0
+  resampling_time_s: 4.0
+
+  # Stack 5 proprioceptive frames (0.1s memory) so blind Actor senses slope & bumps without external sensors
+  obs_history_len: 5
+
+  # Initial pose above local ground height
+  base_init_pos: [0.0, 0.0, 0.35]
+  base_init_quat: [1.0, 0.0, 0.0, 0.0]  # w, x, y, z
+
+  # Undulating + rough terrain (<50k triangles for fast Genesis SDF build & low VRAM)
+  terrain:
+    enabled: true
+    seed: 42
+    size_x: 48.0
+    size_y: 48.0
+    horizontal_scale: 0.35
+    wave_amplitude: 0.20     # Smooth rolling hills (~±20 cm)
+    rough_amplitude: 0.025   # Fine ground unevenness (~±2.5 cm)
+    flat_center_radius: 1.5  # Clean startup pad around (0, 0) for playback
+    spawn_margin: 6.0
+    height_scan_x: [-0.5, -0.25, 0.0, 0.25, 0.5]
+    height_scan_y: [-0.4, -0.2, 0.0, 0.2, 0.4]
+
+  # Periodic horizontal velocity pushes during training for stability
+  push_robots:
+    enabled: true
+    interval_s: 8.0
+    max_vel_xy: 0.35
+
+  joint_names:
+    - FR_hip_joint
+    - FR_thigh_joint
+    - FR_calf_joint
+    - FL_hip_joint
+    - FL_thigh_joint
+    - FL_calf_joint
+    - RR_hip_joint
+    - RR_thigh_joint
+    - RR_calf_joint
+    - RL_hip_joint
+    - RL_thigh_joint
+    - RL_calf_joint
+
+  default_joint_angles:
+    FR_hip_joint: 0.0
+    FR_thigh_joint: 0.8
+    FR_calf_joint: -1.5
+    FL_hip_joint: 0.0
+    FL_thigh_joint: 0.8
+    FL_calf_joint: -1.5
+    RR_hip_joint: 0.0
+    RR_thigh_joint: 1.0
+    RR_calf_joint: -1.5
+    RL_hip_joint: 0.0
+    RL_thigh_joint: 1.0
+    RL_calf_joint: -1.5
+
+  # PD controller & action scaling
+  kp: 20.0
+  kd: 0.5
+  action_scale: 0.25
+  clip_actions: 100.0
+  simulate_action_latency: true
+
+  # Relaxed tilt termination for climbing slopes
+  termination_if_roll_greater_than: 45.0   # deg
+  termination_if_pitch_greater_than: 45.0  # deg
+
+  # Omnidirectional velocity commands (including reverse, strafe, and turning)
+  commands:
+    lin_vel_x: [-0.6, 1.4]
+    lin_vel_y: [-0.5, 0.5]
+    ang_vel_z: [-1.0, 1.0]
+    min_lin_vel_norm: 0.25
+    standing_prob: 0.08
+
+  obs_scales:
+    lin_vel: 2.0
+    ang_vel: 0.25
+    dof_pos: 1.0
+    dof_vel: 0.05
+
+  # Reward weights (scaled by dt inside env)
+  rewards:
+    tracking_sigma: 0.25
+    base_height_target: 0.32
+    only_positive_rewards: true
+    scales:
+      tracking_lin_vel: 2.0
+      tracking_ang_vel: 0.5
+      lin_vel_z: -0.5
+      ang_vel_xy: -0.05
+      orientation: -0.5
+      base_height: -15.0
+      action_rate: -0.01
+      dof_acc: -2.5e-7
+      dof_vel: -0.0005
+      similar_to_default: -0.04
+
+train:
+  seed: 42
+  num_steps_per_env: 24
+  save_interval: 100
+  max_iterations: 1000
+  logger: tensorboard
+  obs_groups:
+    actor: ["policy"]
+    critic: ["policy", "privileged"]
+  algorithm:
+    class_name: rsl_rl.algorithms:PPO
+    num_learning_epochs: 5
+    num_mini_batches: 4
+    clip_param: 0.2
+    gamma: 0.99
+    lam: 0.95
+    value_loss_coef: 1.0
+    entropy_coef: 0.004
+    learning_rate: 0.0006
+    max_grad_norm: 1.0
+    use_clipped_value_loss: true
+    schedule: fixed
+    desired_kl: 0.02
+  actor:
+    class_name: rsl_rl.models:MLPModel
+    hidden_dims: [512, 256, 128]
+    activation: elu
+    obs_normalization: true
+    distribution_cfg:
+      class_name: rsl_rl.modules:GaussianDistribution
+      init_std: 0.9
+      std_type: scalar
+  critic:
+    class_name: rsl_rl.models:MLPModel
+    hidden_dims: [512, 256, 128]
+    activation: elu
+    obs_normalization: true

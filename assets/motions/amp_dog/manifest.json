@@ -1,0 +1,74 @@
+{
+  "amp_obs_dim": 24,
+  "dt": 0.02,
+  "layout": [
+    "dof_pos(12)",
+    "feet_pos_base(12)"
+  ],
+  "clips": [
+    {
+      "name": "trot0",
+      "file": "trot0.npz",
+      "num_frames": 35,
+      "dt": 0.02,
+      "loop": true,
+      "weight": 0.1625
+    },
+    {
+      "name": "trot0_mirror",
+      "file": "trot0_mirror.npz",
+      "num_frames": 35,
+      "dt": 0.02,
+      "loop": true,
+      "weight": 0.1625
+    },
+    {
+      "name": "trot1",
+      "file": "trot1.npz",
+      "num_frames": 35,
+      "dt": 0.02,
+      "loop": true,
+      "weight": 0.1625
+    },
+    {
+      "name": "trot1_mirror",
+      "file": "trot1_mirror.npz",
+      "num_frames": 35,
+      "dt": 0.02,
+      "loop": true,
+      "weight": 0.1625
+    },
+    {
+      "name": "trot0_fast",
+      "file": "trot0_fast.npz",
+      "num_frames": 27,
+      "dt": 0.02,
+      "loop": true,
+      "weight": 0.0875
+    },
+    {
+      "name": "trot0_fast_mirror",
+      "file": "trot0_fast_mirror.npz",
+      "num_frames": 27,
+      "dt": 0.02,
+      "loop": true,
+      "weight": 0.0875
+    },
+    {
+      "name": "trot1_fast",
+      "file": "trot1_fast.npz",
+      "num_frames": 27,
+      "dt": 0.02,
+      "loop": true,
+      "weight": 0.0875
+    },
+    {
+      "name": "trot1_fast_mirror",
+      "file": "trot1_fast_mirror.npz",
+      "num_frames": 27,
+      "dt": 0.02,
+      "loop": true,
+      "weight": 0.0875
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+dist/
+build/
+
+# Training outputs & large weights (ignore intermediate runs, whitelist core playable models below)
+logs/
+runs/*
+!runs/go2_amp_parkour_v4/
+!runs/go2_trot_parkour_v2/
+!runs/go2_parkour_v4/
+!runs/go2_dance_skills/
+runs/*/events.out.tfevents.*
+runs/*/amp_disc.pt
+
+# Local secrets & remote-host config (NEVER commit)
+.env
+.env.remote
+
+# OS / IDE
+.DS_Store
+.vscode/
